@@ -29,6 +29,20 @@
       "when": 1787746770193,
       "tag": "0003_magenta_black_tom",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793677907725,
+      "tag": "0004_clumsy_the_executioner",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794271165988,
+      "tag": "0005_quick_diamondback",
+      "breakpoints": true
     }
   ]
 }

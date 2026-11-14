@@ -2,9 +2,10 @@ import "server-only";
 
 import { cache } from "react";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AUTH_ERROR_CODES } from "@/lib/auth-errors";
 import { auth } from "@/server/auth";
+import { isAdminUser } from "@/server/auth/queries";
 import { isAllowed } from "@/server/profile/queries";
 
 type ActiveSession = NonNullable<
@@ -51,4 +52,12 @@ export async function requireUser(from?: string) {
     redirect(query ? `/sign-in?${query}` : "/sign-in");
   }
   return resolved.session;
+}
+
+const isLiveAdmin = cache(isAdminUser);
+
+export async function requireAdmin(from?: string) {
+  const session = await requireUser(from);
+  if (!(await isLiveAdmin(session.user.id))) notFound();
+  return session;
 }

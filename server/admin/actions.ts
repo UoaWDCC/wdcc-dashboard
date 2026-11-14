@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/server/db";
-import { profile, task, taskAssignee } from "@/server/db/schema";
+import { profile, task, taskAssignee, user } from "@/server/db/schema";
 import { requireUser } from "@/server/auth/access";
 import { normalizeEmail } from "@/lib/profile";
 import { upsertProfile } from "@/server/profile/mutations";
@@ -71,6 +71,8 @@ export async function removeProfileAction(formData: FormData) {
       .where(eq(profile.email, email))
       .returning({ email: profile.email });
     if (!deleted.length) return;
+
+    await tx.update(user).set({ isAdmin: false }).where(eq(user.email, email));
 
     if (!affected.length) return;
     const affectedIds = [...new Set(affected.map((r) => r.taskId))];

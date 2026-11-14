@@ -1,9 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Popover as PopoverPrimitive } from "radix-ui";
 import { ChevronDownIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
 // Searchable multi-select. Empty `selected` means "no filter", so a cleared
@@ -43,8 +47,8 @@ export function FilterSelect<T extends string>({
   }
 
   return (
-    <PopoverPrimitive.Root onOpenChange={() => setQuery("")}>
-      <PopoverPrimitive.Trigger asChild>
+    <Popover onOpenChange={() => setQuery("")}>
+      <PopoverTrigger asChild>
         <Button
           size="sm"
           variant="outline"
@@ -60,53 +64,45 @@ export function FilterSelect<T extends string>({
           </span>
           <ChevronDownIcon className="size-4 opacity-50" />
         </Button>
-      </PopoverPrimitive.Trigger>
-      <PopoverPrimitive.Portal>
-        <PopoverPrimitive.Content
-          align="start"
-          sideOffset={4}
-          className="bg-popover text-popover-foreground z-50 w-56 rounded-md border p-1 shadow-md outline-none"
-        >
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Search ${label.toLowerCase()}`}
-            aria-label={`Search ${label.toLowerCase()}`}
-            className="placeholder:text-muted-foreground w-full border-b bg-transparent px-2 py-1.5 text-sm outline-none"
-          />
-          <div className="max-h-56 overflow-auto py-1">
-            {matches.map((o) => (
-              <label
-                key={o.value}
-                className="hover:bg-accent hover:text-accent-foreground flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-sm"
-              >
-                <input
-                  type="checkbox"
-                  checked={selected.includes(o.value)}
-                  onChange={() => toggle(o.value)}
-                  className="accent-brand-blue size-3.5"
-                />
-                {o.label}
-              </label>
-            ))}
-            {matches.length === 0 && (
-              <p className="text-muted-foreground px-2 py-1 text-xs">
-                No match
-              </p>
-            )}
-          </div>
-          {selected.length > 0 && (
-            <button
-              type="button"
-              onClick={() => onChange([])}
-              className="hover:bg-accent hover:text-accent-foreground flex w-full items-center gap-1 rounded-sm border-t px-2 py-1.5 text-xs"
+      </PopoverTrigger>
+      <PopoverContent className="w-56 p-1">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={`Search ${label.toLowerCase()}`}
+          aria-label={`Search ${label.toLowerCase()}`}
+          className="placeholder:text-muted-foreground w-full border-b bg-transparent px-2 py-1.5 text-sm outline-none"
+        />
+        <div className="max-h-56 overflow-auto py-1">
+          {matches.map((o) => (
+            <label
+              key={o.value}
+              className="hover:bg-accent hover:text-accent-foreground flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-sm"
             >
-              <XIcon className="size-3" />
-              Clear
-            </button>
+              <input
+                type="checkbox"
+                checked={selected.includes(o.value)}
+                onChange={() => toggle(o.value)}
+                className="accent-brand-blue size-3.5"
+              />
+              {o.label}
+            </label>
+          ))}
+          {matches.length === 0 && (
+            <p className="text-muted-foreground px-2 py-1 text-xs">No match</p>
           )}
-        </PopoverPrimitive.Content>
-      </PopoverPrimitive.Portal>
-    </PopoverPrimitive.Root>
+        </div>
+        {selected.length > 0 && (
+          <button
+            type="button"
+            onClick={() => onChange([])}
+            className="hover:bg-accent hover:text-accent-foreground flex w-full items-center gap-1 rounded-sm border-t px-2 py-1.5 text-xs"
+          >
+            <XIcon className="size-3" />
+            Clear
+          </button>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }
