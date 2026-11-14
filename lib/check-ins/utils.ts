@@ -6,6 +6,8 @@ import type {
 } from "@/lib/check-ins/types";
 import { MAX_CHECK_IN_YEAR, MIN_CHECK_IN_YEAR } from "@/lib/check-ins/types";
 
+type CellFields = Pick<CheckInCell, "checked" | "flag" | "note">;
+
 export function cellKey(email: string, month: number) {
   return `${email}:${month}`;
 }
@@ -17,15 +19,14 @@ export function emptyCell(
   return { profileEmail, month, checked: false, flag: null, note: null };
 }
 
-export function applyPatch(
-  cell: CheckInCell,
-  patch: CheckInPatch
-): CheckInCell {
+export function pickPatched(
+  patch: Partial<CellFields>,
+  source: Partial<CellFields>
+): Partial<CellFields> {
   return {
-    ...cell,
-    ...(patch.checked !== undefined && { checked: patch.checked }),
-    ...(patch.flag !== undefined && { flag: patch.flag }),
-    ...(patch.note !== undefined && { note: patch.note }),
+    ...(patch.checked !== undefined && { checked: source.checked }),
+    ...(patch.flag !== undefined && { flag: source.flag }),
+    ...(patch.note !== undefined && { note: source.note }),
   };
 }
 
@@ -34,6 +35,28 @@ export function parseYear(raw: string | undefined, fallback: number) {
   return Number.isInteger(n) && n >= MIN_CHECK_IN_YEAR && n <= MAX_CHECK_IN_YEAR
     ? n
     : fallback;
+}
+
+export function yearOptions(
+  currentYear: number,
+  selectedYear: number,
+  yearsWithRows: number[]
+) {
+  const first = Math.min(currentYear - 1, selectedYear, ...yearsWithRows);
+  const last = Math.max(currentYear, selectedYear, ...yearsWithRows);
+  return Array.from({ length: last - first + 1 }, (_, i) => last - i);
+}
+
+export function indexCells(sheet: CheckInSheet) {
+  const byKey = new Map<string, CheckInCell>();
+  const doneByMonth = new Map<number, number>();
+  for (const cell of sheet.cells) {
+    byKey.set(cellKey(cell.profileEmail, cell.month), cell);
+    if (cell.checked) {
+      doneByMonth.set(cell.month, (doneByMonth.get(cell.month) ?? 0) + 1);
+    }
+  }
+  return { byKey, doneByMonth };
 }
 
 export function upsertCell(
@@ -48,7 +71,7 @@ export function upsertCell(
     index === -1
       ? emptyCell(patch.profileEmail, patch.month)
       : sheet.cells[index];
-  const next = applyPatch(current, patch);
+  const next = { ...current, ...pickPatched(patch, patch) };
   const cells =
     index === -1
       ? [...sheet.cells, next]
@@ -61,8 +84,9 @@ export function findCell(
   email: string,
   month: CheckInMonth
 ): CheckInCell {
+  const key = cellKey(email, month);
   return (
-    sheet?.cells.find((c) => c.profileEmail === email && c.month === month) ??
+    sheet?.cells.find((c) => cellKey(c.profileEmail, c.month) === key) ??
     emptyCell(email, month)
   );
 }
@@ -75,8 +99,6 @@ export function revertPatch(
     profileEmail: patch.profileEmail,
     year: patch.year,
     month: patch.month,
-    ...(patch.checked !== undefined && { checked: before.checked }),
-    ...(patch.flag !== undefined && { flag: before.flag }),
-    ...(patch.note !== undefined && { note: before.note }),
+    ...pickPatched(patch, before),
   };
 }

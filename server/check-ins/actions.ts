@@ -2,7 +2,6 @@
 
 import "server-only";
 
-import { revalidatePath } from "next/cache";
 import type { z } from "zod";
 import { requireAdmin } from "@/server/auth/access";
 import { getCheckInSheet } from "@/server/check-ins/queries";
@@ -34,5 +33,4 @@ export async function updateCheckInAction(raw: unknown) {
   const session = await requireAdmin("/check-ins");
   const patch = parseOrThrow(checkInPatchSchema, raw, "Invalid check-in");
   await upsertCheckIn(patch, session.user.id);
-  revalidatePath("/check-ins");
 }

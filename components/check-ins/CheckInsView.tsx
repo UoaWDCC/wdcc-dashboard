@@ -1,8 +1,10 @@
 "use client";
 
+import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
   useCheckInSheet,
+  usePendingCheckInKeys,
   useUpdateCheckIn,
 } from "@/hooks/check-ins/use-check-ins";
 import {
@@ -12,7 +14,7 @@ import {
   MONTH_LABEL,
   type CheckInSheet,
 } from "@/lib/check-ins/types";
-import { findCell } from "@/lib/check-ins/utils";
+import { cellKey, emptyCell, indexCells } from "@/lib/check-ins/utils";
 import { CHECK_IN_FLAGS, TEAM_BADGE } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { CheckInCellView } from "./CheckInCell";
@@ -27,6 +29,8 @@ export function CheckInsView({
   const router = useRouter();
   const { data: sheet } = useCheckInSheet(initialSheet);
   const update = useUpdateCheckIn(sheet.year);
+  const pendingKeys = usePendingCheckInKeys(sheet.year);
+  const { byKey, doneByMonth } = useMemo(() => indexCells(sheet), [sheet]);
   const total = sheet.people.length;
 
   return (
@@ -81,9 +85,7 @@ export function CheckInsView({
                   Person
                 </th>
                 {CHECK_IN_MONTHS.map((m) => {
-                  const done = sheet.cells.filter(
-                    (c) => c.month === m && c.checked
-                  ).length;
+                  const done = doneByMonth.get(m) ?? 0;
                   return (
                     <th
                       key={m}
@@ -126,23 +128,27 @@ export function CheckInsView({
                       )}
                     </div>
                   </th>
-                  {CHECK_IN_MONTHS.map((m) => (
-                    <td key={m} className="px-1 py-1">
-                      <CheckInCellView
-                        person={p}
-                        year={sheet.year}
-                        cell={findCell(sheet, p.email, m)}
-                        onPatch={(patch) =>
-                          update.mutate({
-                            profileEmail: p.email,
-                            year: sheet.year,
-                            month: m,
-                            ...patch,
-                          })
-                        }
-                      />
-                    </td>
-                  ))}
+                  {CHECK_IN_MONTHS.map((m) => {
+                    const key = cellKey(p.email, m);
+                    return (
+                      <td key={m} className="px-1 py-1">
+                        <CheckInCellView
+                          person={p}
+                          year={sheet.year}
+                          cell={byKey.get(key) ?? emptyCell(p.email, m)}
+                          pending={pendingKeys.has(key)}
+                          onPatch={(patch) =>
+                            update.mutate({
+                              profileEmail: p.email,
+                              year: sheet.year,
+                              month: m,
+                              ...patch,
+                            })
+                          }
+                        />
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
             </tbody>

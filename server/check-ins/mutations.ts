@@ -3,6 +3,7 @@ import "server-only";
 import { db } from "@/server/db";
 import { checkIn } from "@/server/db/schema";
 import type { CheckInPatch } from "@/lib/check-ins/types";
+import { pickPatched } from "@/lib/check-ins/utils";
 import { getProfile } from "@/server/profile/queries";
 
 export async function upsertCheckIn(patch: CheckInPatch, userId: string) {
@@ -12,9 +13,7 @@ export async function upsertCheckIn(patch: CheckInPatch, userId: string) {
   }
   const now = new Date();
   const set = {
-    ...(patch.checked !== undefined && { checked: patch.checked }),
-    ...(patch.flag !== undefined && { flag: patch.flag }),
-    ...(patch.note !== undefined && { note: patch.note }),
+    ...pickPatched(patch, patch),
     updatedBy: userId,
     updatedAt: now,
   };

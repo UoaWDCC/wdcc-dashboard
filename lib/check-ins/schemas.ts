@@ -1,12 +1,11 @@
 import { z } from "zod";
+import { emailSchema } from "@/lib/schemas";
 import { CHECK_IN_FLAGS } from "@/lib/types";
 import {
   CHECK_IN_MONTHS,
   MAX_CHECK_IN_YEAR,
   MIN_CHECK_IN_YEAR,
 } from "@/lib/check-ins/types";
-
-const email = z.string().trim().toLowerCase().pipe(z.email());
 
 export const checkInYearSchema = z
   .number()
@@ -16,7 +15,7 @@ export const checkInYearSchema = z
 
 export const checkInPatchSchema = z
   .object({
-    profileEmail: email,
+    profileEmail: emailSchema,
     year: checkInYearSchema,
     month: z
       .number()

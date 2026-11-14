@@ -1,9 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Popover as PopoverPrimitive } from "radix-ui";
 import { PlusIcon, StickyNoteIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import {
   FLAG_BADGE,
@@ -25,11 +29,13 @@ export function CheckInCellView({
   person,
   year,
   cell,
+  pending,
   onPatch,
 }: {
   person: CheckInPerson;
   year: number;
   cell: CheckInCell;
+  pending: boolean;
   onPatch: (patch: CellPatch) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -37,9 +43,14 @@ export function CheckInCellView({
   const month = MONTH_LABEL[cell.month];
   const savedNote = cell.note ?? "";
   const nextNote = draft.trim();
+  const dirty = nextNote !== savedNote;
+
+  function commitNote() {
+    if (dirty) onPatch({ note: nextNote || null });
+  }
 
   function saveNote() {
-    onPatch({ note: nextNote || null });
+    commitNote();
     setOpen(false);
   }
 
@@ -53,18 +64,20 @@ export function CheckInCellView({
       <input
         type="checkbox"
         checked={cell.checked}
+        disabled={pending}
         onChange={(e) => onPatch({ checked: e.target.checked })}
         aria-label={`Checked in with ${person.name} in ${month}`}
-        className="accent-brand-blue size-4 shrink-0 cursor-pointer"
+        className="accent-brand-blue size-4 shrink-0 cursor-pointer disabled:cursor-default"
       />
-      <PopoverPrimitive.Root
+      <Popover
         open={open}
         onOpenChange={(next) => {
+          if (next && pending) return;
           if (next) setDraft(savedNote);
           setOpen(next);
         }}
       >
-        <PopoverPrimitive.Trigger asChild>
+        <PopoverTrigger asChild>
           <button
             type="button"
             title={cell.note ?? undefined}
@@ -88,69 +101,68 @@ export function CheckInCellView({
               <PlusIcon className="text-muted-foreground size-3.5 opacity-30 group-hover:opacity-100" />
             )}
           </button>
-        </PopoverPrimitive.Trigger>
-        <PopoverPrimitive.Portal>
-          <PopoverPrimitive.Content
-            align="start"
-            sideOffset={4}
-            className="bg-popover text-popover-foreground z-50 w-72 space-y-3 rounded-md border p-3 shadow-md outline-none"
-          >
-            <div className="text-sm font-medium">
-              {person.name}{" "}
-              <span className="text-muted-foreground font-normal">
-                · {month} {year}
-              </span>
-            </div>
-            <div className="flex gap-1">
+        </PopoverTrigger>
+        <PopoverContent
+          className="w-72 space-y-3 p-3"
+          onInteractOutside={commitNote}
+        >
+          <div className="text-sm font-medium">
+            {person.name}{" "}
+            <span className="text-muted-foreground font-normal">
+              · {month} {year}
+            </span>
+          </div>
+          <div className="flex gap-1">
+            <FlagButton
+              active={cell.flag === null}
+              disabled={pending}
+              onClick={() => onPatch({ flag: null })}
+            >
+              None
+            </FlagButton>
+            {CHECK_IN_FLAGS.map((f) => (
               <FlagButton
-                active={cell.flag === null}
-                onClick={() => onPatch({ flag: null })}
+                key={f}
+                active={cell.flag === f}
+                activeClass={FLAG_BADGE[f]}
+                disabled={pending}
+                onClick={() => onPatch({ flag: f })}
               >
-                None
+                {FLAG_LABEL[f]}
               </FlagButton>
-              {CHECK_IN_FLAGS.map((f) => (
-                <FlagButton
-                  key={f}
-                  active={cell.flag === f}
-                  activeClass={FLAG_BADGE[f]}
-                  onClick={() => onPatch({ flag: f })}
-                >
-                  {FLAG_LABEL[f]}
-                </FlagButton>
-              ))}
-            </div>
-            <Textarea
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) saveNote();
-              }}
-              placeholder="Note for this month"
-              aria-label="Note"
-              maxLength={2000}
-              rows={3}
-            />
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => setOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={nextNote === savedNote}
-                onClick={saveNote}
-              >
-                Save note
-              </Button>
-            </div>
-          </PopoverPrimitive.Content>
-        </PopoverPrimitive.Portal>
-      </PopoverPrimitive.Root>
+            ))}
+          </div>
+          <Textarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) saveNote();
+            }}
+            placeholder="Note for this month"
+            aria-label="Note"
+            maxLength={2000}
+            rows={3}
+          />
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={!dirty || pending}
+              onClick={saveNote}
+            >
+              Save note
+            </Button>
+          </div>
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }
@@ -158,11 +170,13 @@ export function CheckInCellView({
 function FlagButton({
   active,
   activeClass,
+  disabled,
   onClick,
   children,
 }: {
   active: boolean;
   activeClass?: string;
+  disabled: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }) {
@@ -170,9 +184,10 @@ function FlagButton({
     <button
       type="button"
       aria-pressed={active}
+      disabled={disabled}
       onClick={onClick}
       className={cn(
-        "flex-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors",
+        "flex-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors disabled:opacity-60",
         active
           ? (activeClass ?? "bg-muted text-foreground border-transparent")
           : "text-muted-foreground hover:bg-accent"

@@ -11,7 +11,6 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { user } from "./auth";
-import { profile } from "./profile";
 import { checkInFlag } from "./enums";
 import { CHECK_IN_MONTHS } from "@/lib/check-ins/types";
 
@@ -21,12 +20,7 @@ const lastMonth = Math.max(...CHECK_IN_MONTHS);
 export const checkIn = pgTable(
   "check_in",
   {
-    profileEmail: text("profile_email")
-      .notNull()
-      .references(() => profile.email, {
-        onDelete: "cascade",
-        onUpdate: "cascade",
-      }),
+    profileEmail: text("profile_email").notNull(),
     year: smallint("year").notNull(),
     month: smallint("month").notNull(),
     checked: boolean("checked").notNull().default(false),

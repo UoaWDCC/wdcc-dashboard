@@ -4,7 +4,7 @@ import type { CheckInSheet } from "@/lib/check-ins/types";
 
 export const checkInKeys = {
   sheet: (year: number) => ["check-ins", year] as const,
-  update: ["check-ins-update"] as const,
+  update: (year: number) => ["check-ins-update", year] as const,
 };
 
 export const checkInSheetQuery = (initial: CheckInSheet) =>
