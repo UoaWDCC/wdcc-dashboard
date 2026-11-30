@@ -9,9 +9,14 @@ import { db } from "@/server/db";
 import { profile, task, taskAssignee } from "@/server/db/schema";
 import { requireUser } from "@/server/auth/access";
 import { normalizeEmail } from "@/lib/profile";
-import { upsertProfile } from "@/server/profile/mutations";
+import {
+  insertMissingPersonalProfiles,
+  upsertProfile,
+} from "@/server/profile/mutations";
+import { listFlaggedProfiles } from "@/server/profile/queries";
 import { syncDocsAccessGroup } from "@/server/cloudflare";
 import { TEAMS, PROFILE_KINDS } from "@/lib/types";
+import { importProfilesSchema } from "@/lib/profile-import";
 import {
   parseEmail,
   parseEnum,
@@ -116,6 +121,67 @@ export async function resyncDocsAccessGroupAction(): Promise<ResyncResult> {
     return {
       ok: false,
       error: err instanceof Error ? err.message : "Sync failed",
+    };
+  }
+}
+
+export type ImportProfilesResult =
+  | { ok: true; added: string[]; existing: number }
+  | { ok: false; error: string };
+
+// Adds personal profiles for emails from an uploaded CSV.
+export async function importProfilesAction(
+  raw: unknown
+): Promise<ImportProfilesResult> {
+  const session = await requireUser("/admin");
+  const parsed = importProfilesSchema.safeParse(raw);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid email list",
+    };
+  }
+  try {
+    const emails = [...new Set(parsed.data)];
+    const added = await insertMissingPersonalProfiles(emails, session.user.id);
+    if (added.length > 0) {
+      scheduleDocsSync("importProfilesAction");
+      revalidatePath("/admin");
+      revalidatePath("/tasks");
+    }
+    return { ok: true, added, existing: emails.length - added.length };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Import failed",
+    };
+  }
+}
+
+export type FlaggedProfilesResult =
+  | { ok: true; flagged: string[] }
+  | { ok: false; error: string };
+
+// Lists personal profiles that an uploaded CSV does not contain. Read only:
+// nothing is removed. Validated because, unlike other read actions, it takes
+// client input beyond the session.
+export async function listFlaggedProfilesAction(
+  raw: unknown
+): Promise<FlaggedProfilesResult> {
+  await requireUser("/admin");
+  const parsed = importProfilesSchema.safeParse(raw);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid email list",
+    };
+  }
+  try {
+    return { ok: true, flagged: await listFlaggedProfiles(parsed.data) };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Could not list profiles",
     };
   }
 }
