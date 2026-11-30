@@ -40,3 +40,31 @@ export async function upsertProfile(input: {
 export async function removeProfile(email: string) {
   await db.delete(profile).where(eq(profile.email, normalizeEmail(email)));
 }
+
+// Makes personal profiles for any of the given emails not already in the DB.
+// Returns the emails that were inserted.
+export async function insertMissingPersonalProfiles(
+  emails: string[],
+  createdBy: string | null
+): Promise<string[]> {
+  const uniqueEmails = [...new Set(emails.map(normalizeEmail))];
+
+  if (!uniqueEmails.length) {
+    return [];
+  }
+  // creates a personal profile for each email that doesn't already exist in Neon
+  const rows = await db
+    .insert(profile)
+    .values(
+      uniqueEmails.map((email) => ({
+        email,
+        name: email.split("@")[0], //name likely needs to be updated by an admin
+        team: null,
+        kind: "personal" as const,
+        createdBy: createdBy,
+      }))
+    )
+    .onConflictDoNothing({ target: profile.email })
+    .returning({ email: profile.email });
+  return rows.map((r) => r.email).sort();
+}

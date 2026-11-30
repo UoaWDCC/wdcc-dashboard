@@ -2,6 +2,7 @@ import { requireUser } from "@/server/auth/access";
 import { listProfiles } from "@/server/profile/queries";
 import { ProfileSection, type Row } from "@/components/admin/ProfileSection";
 import { ResyncButton } from "@/components/admin/ResyncButton";
+import { UploadButton } from "@/components/admin/UploadButton";
 
 const byTeam = (a: Row, b: Row) => {
   if (a.team !== b.team) {
@@ -24,7 +25,10 @@ export default async function AdminPage() {
     <div className="space-y-8 max-w-4xl">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Admin</h1>
-        <ResyncButton />
+        <div className="flex items-start gap-3">
+          <UploadButton />
+          <ResyncButton />
+        </div>
       </div>
 
       <ProfileSection title="Personal" kind="personal" rows={personal} />
